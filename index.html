@@ -4,13 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#22251f">
+  <meta name="referrer" content="no-referrer">
   <title>穿越红果反派 · 剧本制作台</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="progress-editor.css">
+  <script src="crew-endpoint.js" defer></script>
+  <script src="progress.js?v=crew-1" defer></script>
   <script src="data.js?v=101-1" defer></script>
-  <script src="progress.js" defer></script>
-  <script src="progress-editor.js" defer></script>
-  <script src="app.js?v=101-1" defer></script>
+  <script src="progress-editor.js?v=crew-1" defer></script>
+  <script src="app.js?v=crew-1" defer></script>
 </head>
 <body>
   <header class="top"><div class="bar">
@@ -32,9 +34,10 @@
       <div class="shared-count"><h2 id="progress-heading">资产制作进度</h2><strong id="progress-count">正在读取</strong></div>
       <progress id="progress-meter" aria-label="全剧资产完成进度"></progress>
       <div class="progress-actions">
+        <span id="progress-access">只读</span>
         <span id="progress-message" role="status"></span>
-        <details><summary>同步说明</summary><small>页面每 2 分钟更新，GitHub 缓存可能延迟几分钟。</small></details>
-        <button type="button" id="progress-refresh" class="small-btn">刷新</button><button type="button" id="progress-settings" class="small-btn">编辑设置</button>
+        <details><summary>同步说明</summary><small>打开普通链接可查看制作进度。剧组成员用专用链接进入后，勾选或取消勾选即可保存。页面每 30 秒同步一次。</small></details>
+        <button type="button" id="progress-refresh" class="small-btn">刷新</button><button type="button" id="progress-settings" class="small-btn" hidden>重连剧组入口</button>
       </div>
     </section>
     <div class="workspace">

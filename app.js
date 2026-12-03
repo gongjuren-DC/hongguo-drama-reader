@@ -40,7 +40,6 @@
   const editor = window.ProgressEditor;
   const unknownProgress = {ready:false,done:new Set(),saving:new Set(),syncing:false,error:'',editor:false};
   let progress = progressClient?.snapshot() || unknownProgress;
-  let actionError = '';
   const confirmations = new Set();
   const isAssetView = view => ['character','prop','location'].includes(view);
   function readState() {
@@ -243,11 +242,15 @@
     change({q:query.value,item:id,mode},{depth:(history.state?.depth||0)+1});
   }
   function progressInfo() {
-    if(actionError) return actionError;
     if(!progressClient) return '共享进度暂不可用';
-    if(progress.error) return progress.ready?'同步失败，显示上次确认的进度':'共享进度暂未取得，请重试';
+    if(progress.offlineFile) return '请在在线站点查看共享进度。';
+    const issues=[];
+    if(progress.authError) issues.push(progress.authError);
+    if(progress.writeError) issues.push(progress.writeError);
+    if(progress.readError) issues.push(progress.readError+(progress.ready?' 当前显示上次确认的进度。':' 尚未取得进度。'));
+    if(issues.length) return issues.join(' ');
     if(progress.saving.size) return '正在保存';
-    if(progress.syncing) return '正在同步';
+    if(progress.syncing) return progress.stale?'正在核对上次确认的进度':'正在同步';
     return progress.ready?'':'等待读取';
   }
   function paintProgress() {
@@ -258,8 +261,10 @@
     $('progress-count').textContent='已完成 '+(progress.ready?number(count):'—')+' / '+number(assets.length);
     const message=progressInfo();
     $('progress-message').textContent=message;
-    $('progress-refresh').disabled=!progressClient||progress.syncing;
-    $('progress-settings').disabled=!editor;
+    $('progress-access').textContent=progress.offlineFile?'离线只读':progress.editor?'剧组可编辑':progress.connecting?'正在验证剧组链接':progress.crew?'剧组入口 · 只读':'普通只读';
+    $('progress-refresh').disabled=!progressClient||progress.syncing||progress.offlineFile;
+    $('progress-settings').hidden=!progress.canReconnect||progress.editor||!progress.authError;
+    $('progress-settings').disabled=!editor||progress.connecting;
     for(const feedback of document.querySelectorAll('[data-progress-feedback]')) feedback.textContent=message;
     for(const label of document.querySelectorAll('[data-completion]')){
       const id=label.dataset.completion, box=label.querySelector('input');
@@ -267,9 +272,9 @@
       const done=progress.ready&&progress.done.has(id);
       box.checked=done;
       box.indeterminate=!progress.ready || saving || waiting;
-      box.disabled=!progress.ready || !editor || saving || waiting;
+      box.disabled=!progress.ready || !progress.editor || !editor || saving || waiting || progress.stale;
       label.dataset.state=!progress.ready?'unknown':saving||waiting?'pending':done?'done':'unfinished';
-      label.querySelector('span').textContent=!progress.ready?'进度未知':saving?'保存中':waiting?'待确认':done?'已完成':'未完成';
+      label.querySelector('span').textContent=!progress.ready?'进度未知':saving||waiting?'保存中':done?'已完成':'未完成';
     }
   }
   function membership(snapshot) {
@@ -283,27 +288,24 @@
     previousMembership=current;
     paintProgress();
   }
-  async function refreshProgress(fresh=false) {
-    actionError='';
-    try { await (fresh ? progressClient.refresh({fresh:true}) : progressClient.refresh()); }
+  async function refreshProgress() {
+    try { await progressClient.refresh(); }
     catch { /* The shared client publishes the read error and clears it after a successful retry. */ }
     finally { receiveProgress(); }
   }
   async function toggleProgress(box) {
     const id=box.closest('[data-completion]').dataset.completion, desired=box.checked;
-    if(!progress.ready||!editor||confirmations.has(id)||progress.saving.has(id)){paintProgress();return;}
+    if(!progress.ready||!progress.editor||!editor||progress.stale||confirmations.has(id)||progress.saving.has(id)){paintProgress();return;}
     confirmations.add(id);
-    actionError='';
     paintProgress();
-    try { await editor.toggle(id,desired,box); }
-    catch { actionError='保存未成功，请重试'; }
+    try { await editor.toggle(id,desired); }
+    catch { /* The service client keeps the last confirmed value and displays the reason. */ }
     finally { confirmations.delete(id);receiveProgress(); }
   }
-  $('progress-refresh').onclick=()=>refreshProgress(true);
-  $('progress-settings').onclick=async event=>{
-    actionError='';
-    try { await editor.open(event.currentTarget); }
-    catch { actionError='编辑设置暂不可用'; }
+  $('progress-refresh').onclick=refreshProgress;
+  $('progress-settings').onclick=async ()=>{
+    try { await editor.reconnect(); }
+    catch { /* The service client exposes the error beside the reconnect button. */ }
     receiveProgress();
   };
   document.addEventListener('change',event=>{
@@ -333,5 +335,5 @@
   window.addEventListener('popstate',render);
   render();
   progressClient?.subscribe(receiveProgress);
-  if(progressClient&&!progress.ready&&!progress.syncing&&!progress.error) void refreshProgress();
+  progressClient?.start();
 })();
