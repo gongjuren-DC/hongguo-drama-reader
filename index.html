@@ -31,7 +31,11 @@
     <section class="progress-panel" aria-labelledby="progress-heading">
       <div class="shared-count"><h2 id="progress-heading">资产制作进度</h2><strong id="progress-count">正在读取</strong></div>
       <progress id="progress-meter" aria-label="全剧资产完成进度"></progress>
-      <div class="progress-actions"><span id="progress-message" role="status"></span><button type="button" id="progress-refresh" class="small-btn">刷新</button><button type="button" id="progress-settings" class="small-btn">编辑设置</button></div>
+      <div class="progress-actions">
+        <span id="progress-message" role="status"></span>
+        <details><summary>同步说明</summary><small>页面每 2 分钟更新，GitHub 缓存可能延迟几分钟。</small></details>
+        <button type="button" id="progress-refresh" class="small-btn">刷新</button><button type="button" id="progress-settings" class="small-btn">编辑设置</button>
+      </div>
     </section>
     <div class="workspace">
       <aside class="rail"><h2>制作目录</h2><nav id="nav" aria-label="资料类型"></nav></aside>

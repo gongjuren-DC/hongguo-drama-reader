@@ -20,6 +20,8 @@
   let generation = 0;
   let revision = 0;
   let readInFlight = null;
+  let readingHead = false;
+  let queuedHeadRead = null;
   let writeTail = Promise.resolve();
   let lastRead = 0;
   let timer;
@@ -49,7 +51,12 @@
       // The UTF-8 BOM, original line endings and every character except the check mark are preserved.
       const bom = start === 0 && line.charCodeAt(0) === 0xfeff ? 1 : 0;
       const m = /^- \[([ xX])\] ([A-Za-z0-9_-]+) (.+)$/.exec(line.slice(bom));
-      if (!m || !ids.has(m[2])) continue;
+      if (!m) {
+        const malformedRow = /^-\s+\[[^\]]*\]\s+([A-Za-z0-9_-]+)(?:\s|$)/.exec(line.slice(bom));
+        if (malformedRow && ids.has(malformedRow[1])) throw malformed('资产 ' + malformedRow[1] + ' 的勾选行无效。');
+        continue;
+      }
+      if (!ids.has(m[2])) continue;
       if (lines.has(m[2])) throw malformed('资产 ' + m[2] + ' 的勾选行重复。');
       lines.set(m[2], {index: start + bom + 3, line: line.slice(bom), number});
       if (m[1] !== ' ') done.add(m[2]);
@@ -185,29 +192,43 @@
   }
 
   function accept(file, authoritative) {
-    documentState = file;
     if (authoritative) {
       for (const id of confirmed.keys()) confirmed.set(id, file.done.has(id));
+      if (documentState) {
+        for (const id of catalog().keys()) {
+          if (file.done.has(id) !== documentState.done.has(id)) confirmed.set(id, file.done.has(id));
+        }
+      }
     }
+    documentState = file;
   }
 
-  async function sync() {
+  async function sync(fresh) {
     catalog();
     const start = revision, session = editor;
     let file, authoritative = Boolean(session);
     if (session) {
       file = await readContents(session.token);
     } else {
-      try { file = await readPublic(); }
-      catch (error) {
-        if (error.malformed) throw error;
-        file = await readContents();
-        authoritative = true;
+      if (fresh) {
+        try { file = await readContents(); authoritative = true; }
+        catch (error) {
+          if (error.malformed) throw error;
+          file = await readPublic();
+        }
+      } else {
+        try { file = await readPublic(); }
+        catch (error) {
+          if (error.malformed) throw error;
+          file = await readContents();
+          authoritative = true;
+        }
       }
       const mismatch = !authoritative && [...confirmed].some(([id, desired]) => file.done.has(id) !== desired);
       if (mismatch && revision === start) {
         // Raw branch URLs can temporarily serve an older blob. The branch Contents endpoint
         // also distinguishes a stale CDN response from a genuine later edit or reversal.
+        if (fresh) throw new Error('公开文件与最近确认的进度有差异，稍后请重新核对。');
         try { file = await readContents(editor?.token); authoritative = true; }
         catch (error) {
           if (error.malformed) throw error;
@@ -215,13 +236,26 @@
         }
       }
     }
-    if (start === revision) accept(file, authoritative);
+    if (start !== revision) return;
+    if (session !== editor) return sync(fresh);
+    accept(file, authoritative);
   }
 
-  function refresh() {
-    if (readInFlight) return readInFlight;
+  function refresh(options) {
+    const fresh = options?.fresh === true;
+    if (readInFlight) {
+      if (!fresh || readingHead) return readInFlight;
+      if (!queuedHeadRead) {
+        queuedHeadRead = readInFlight.catch(() => {}).then(() => {
+          queuedHeadRead = null;
+          return refresh({fresh: true});
+        });
+      }
+      return queuedHeadRead;
+    }
     lastRead = Date.now();
-    readInFlight = Promise.resolve().then(sync).then(() => {
+    readingHead = fresh || Boolean(editor);
+    readInFlight = Promise.resolve().then(() => sync(fresh)).then(() => {
       readError = '';
       return true;
     }).catch(error => {
@@ -229,6 +263,7 @@
       throw error;
     }).finally(() => {
       readInFlight = null;
+      readingHead = false;
       emit();
       schedule();
     });
@@ -238,7 +273,7 @@
 
   function schedule() {
     clearTimeout(timer);
-    if (document.hidden || readInFlight) return;
+    if (!lastRead || document.hidden || readInFlight) return;
     const due = Math.max(lastRead + 2 * minute, editor ? limitUntil(editor.token) : 0);
     timer = setTimeout(() => { refresh().catch(() => {}); }, Math.max(0, due - Date.now()));
   }
@@ -349,5 +384,4 @@
     editUrl, snapshot, getSnapshot: snapshot});
   document.addEventListener('visibilitychange', schedule);
   window.addEventListener('focus', schedule);
-  schedule();
 })();

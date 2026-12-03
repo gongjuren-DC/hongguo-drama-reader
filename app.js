@@ -283,9 +283,9 @@
     previousMembership=current;
     paintProgress();
   }
-  async function refreshProgress() {
+  async function refreshProgress(fresh=false) {
     actionError='';
-    try { await progressClient.refresh(); }
+    try { await (fresh ? progressClient.refresh({fresh:true}) : progressClient.refresh()); }
     catch { /* The shared client publishes the read error and clears it after a successful retry. */ }
     finally { receiveProgress(); }
   }
@@ -299,7 +299,7 @@
     catch { actionError='保存未成功，请重试'; }
     finally { confirmations.delete(id);receiveProgress(); }
   }
-  $('progress-refresh').onclick=refreshProgress;
+  $('progress-refresh').onclick=()=>refreshProgress(true);
   $('progress-settings').onclick=async event=>{
     actionError='';
     try { await editor.open(event.currentTarget); }

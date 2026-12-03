@@ -350,7 +350,7 @@
     syncPanel();
     note('正在读取 GitHub 上的共享清单…');
     try {
-      await api().refresh();
+      await api().refresh({fresh:true});
       if (session !== request) return;
       request.busy='';
       const snap = state();
@@ -362,7 +362,7 @@
       }
       syncPanel();
       if (request.id) {
-        note('共享状态仍为'+valueName(snap.done.has(request.id))+'。请确认已将修改提交到 asset-progress 分支，稍后可再次检查。');
+        note('共享状态仍为'+valueName(snap.done.has(request.id))+'。请确认已将修改提交到 asset-progress 分支。公开缓存可能延迟几分钟，可稍后再次检查。');
       } else {
         note('已读取最新共享进度。');
       }
