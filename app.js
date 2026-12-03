@@ -3,7 +3,7 @@
   const $ = (id) => document.getElementById(id);
   const data = window.DRAMA || {};
   const assets = Array.isArray(data.assets) ? data.assets : [];
-  const shots = (Array.isArray(data.shots) ? data.shots : []).filter(s => Number(s.ep) >= 1 && Number(s.ep) <= 72);
+  const shots = (Array.isArray(data.shots) ? data.shots : []).filter(s => Number.isSafeInteger(s.ep) && s.ep >= 1);
   const downloads = (Array.isArray(data.downloads) ? data.downloads : []).filter(d => d && typeof d.url === 'string' && !/^(?:[a-z]+:|[\\/]{1,2})/i.test(d.url) && !d.url.split(/[\\/]/).includes('..'));
   const types = {character:'角色',prop:'道具',location:'场景',shot:'分镜'};
   const library = {all:'全剧检索', character:'角色库', prop:'道具库', location:'场景库', shot:'分集分镜'};
@@ -310,7 +310,7 @@
     if(event.target.matches('[data-completion] input')) void toggleProgress(event.target);
   });
   if(data.title) document.title=display(data.title)+' · 剧本制作台';
-  $('scope').textContent=(episodes.length?'第 '+episodes[0]+'–'+episodes.at(-1)+' 集':'第 1–72 集')+'  /  '+number(assets.length)+' 项资产  /  '+number(shots.length)+' 个镜头';
+  $('scope').textContent=(episodes.length?'第 '+episodes[0]+'–'+episodes.at(-1)+' 集':'分集制作资料')+'  /  '+number(assets.length)+' 项资产  /  '+number(shots.length)+' 个镜头';
   $('downloads').hidden=!downloads.length;
   $('downloads').onclick=()=>openItem('','files'); $('close').onclick=()=>closeDrawer(true); $('back').onclick=()=>closeDrawer(false);
   node.addEventListener('cancel',e=>{e.preventDefault();closeDrawer(true);});
