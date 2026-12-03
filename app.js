@@ -36,10 +36,18 @@
   const allNav = [{k:'shot',n:episodes.length},{k:'all',n:null},...['character','prop','location'].map(k=>({k,n:assets.filter(a=>a.type===k).length}))];
   const number = (n) => new Intl.NumberFormat('zh-CN').format(n);
   let state = {}, opener = null, drawerKey = '', inputTimer;
+  const progressClient = window.AssetProgress;
+  const editor = window.ProgressEditor;
+  const unknownProgress = {ready:false,done:new Set(),saving:new Set(),syncing:false,error:'',editor:false};
+  let progress = progressClient?.snapshot() || unknownProgress;
+  let actionError = '';
+  const confirmations = new Set();
+  const isAssetView = view => ['character','prop','location'].includes(view);
   function readState() {
     const h = new URLSearchParams(location.hash.slice(1)), page = Number(h.get('page'));
     const view = h.get('view') || 'shot';
-    return {view:Object.hasOwn(library,view)?view:'shot',q:h.get('q') || '',ep:h.get('ep') || '',scene:h.get('scene') || '',page:Number.isSafeInteger(page)&&page>0?page:1,item:h.get('item') || '',mode:h.get('mode') || '',at:h.get('at') || ''};
+    const filter=h.get('progress');
+    return {view:Object.hasOwn(library,view)?view:'shot',q:h.get('q') || '',ep:h.get('ep') || '',scene:h.get('scene') || '',page:Number.isSafeInteger(page)&&page>0?page:1,item:h.get('item') || '',mode:h.get('mode') || '',at:h.get('at') || '',progress:['completed','unfinished'].includes(filter)?filter:''};
   }
   function change(patch,{replace=false,depth=0}={}) {
     clearTimeout(inputTimer);
@@ -62,8 +70,11 @@
   const pill = (type) => '<span class="type '+esc(type)+'">'+esc(types[type]||type)+'</span>';
   const attr = (s) => esc(s);
   const option = (value,label) => '<option value="'+attr(value)+'">'+esc(label)+'</option>';
+  function completion(a) {
+    return '<label class="completion" data-completion="'+attr(a.id)+'"><input type="checkbox" aria-label="'+attr(a.name+'的制作完成状态')+'" disabled><span>待同步</span></label>';
+  }
   function assetCard(a) {
-    return '<button type="button" class="card" data-open="'+attr(a.id)+'"><div class="card-head">'+pill(a.type)+'<span>'+esc(a.id)+'</span></div><h4>'+highlight(a.name)+'</h4><p>'+highlight(a.summary || display(a.aliases))+'</p></button>';
+    return '<article class="card asset-card"><button type="button" class="card-open" data-open="'+attr(a.id)+'"><div class="card-head">'+pill(a.type)+'<span>'+esc(a.id)+'</span></div><h4>'+highlight(a.name)+'</h4><p>'+highlight(a.summary || display(a.aliases))+'</p></button>'+completion(a)+'</article>';
   }
   function episodeHref(ep,at='',q='') {
     const params=new URLSearchParams({view:'shot',ep:String(ep)});
@@ -130,7 +141,9 @@
     const words=tokens(state.q), scoped=Boolean(state.ep || state.scene);
     const scopeMatch=s => (!state.ep || String(s.ep)===state.ep) && (!state.scene || String(s.scene)===state.scene);
     const sceneShots=shots.filter(scopeMatch), scopeAssetIds=scoped?new Set(sceneShots.flatMap(s=>(s.assetIds||[]).map(String))):null;
-    const assetList=ranked(assets.filter(a=>!scopeAssetIds || scopeAssetIds.has(keyOf(a))),words,longAsset,shortAsset);
+    const progressFilter=isAssetView(state.view)?state.progress:'';
+    const assetList=ranked(assets.filter(a=>(!scopeAssetIds || scopeAssetIds.has(keyOf(a))) &&
+      (!progressFilter || progress.ready && progress.done.has(keyOf(a))===(progressFilter==='completed'))),words,longAsset,shortAsset);
     const shotList=sceneShots.filter(s=>words.every(w=>longShot.get(keyOf(s)).includes(w))).sort((a,b)=>Number(a.ep)-Number(b.ep)||collator.compare(String(a.scene),String(b.scene))||collator.compare(String(a.id),String(b.id)));
     const lists={character:assetList.filter(a=>a.type==='character'),prop:assetList.filter(a=>a.type==='prop'),location:assetList.filter(a=>a.type==='location'),shot:shotList};
     const episodeCount=new Set(shotList.map(s=>s.ep)).size;
@@ -141,7 +154,13 @@
     $('episode').innerHTML=option('','全部集数')+episodes.map(ep=>option(ep,'第'+ep+'集')).join(''); $('episode').value=state.ep;
     const sceneSet=state.ep ? [...(episodeScenes.get(Number(state.ep))||[])] : [...sceneNames.keys()];
     $('scene').innerHTML=option('','全部场景')+sceneSet.filter(Boolean).sort(collator.compare).map(s=>option(s,(state.ep?'':'第'+s.split('-')[0]+'集 · ')+(sceneNames.get(s)||''))).join(''); $('scene').value=state.scene;
-    $('clear').hidden=!(words.length||scoped);
+    $('progress-filter-label').hidden=!isAssetView(state.view);
+    $('progress-filter').value=progressFilter;
+    $('clear').hidden=!(words.length||scoped||progressFilter);
+    if(progressFilter&&!progress.ready){
+      $('totals').textContent='进度待同步';
+      $('results').innerHTML='<div class="empty"><strong>共享进度尚未加载</strong><p class="muted">可刷新进度，或选择全部状态浏览资产。</p></div>';return;
+    }
     if(state.view==='shot'&&state.ep&&episodeScenes.has(Number(state.ep))){
       const entire=shots.filter(s=>String(s.ep)===state.ep);
       const notice=words.length&&!shotList.length?'<p class="no-match">本集未找到该关键词。</p>':'';
@@ -168,7 +187,7 @@
   }
   function assetTags(ids) {
     const found=[...new Set((ids||[]).map(String))].map(id=>byAsset.get(id)).filter(Boolean);
-    return found.length?'<div class="tags">'+found.map(a=>'<button type="button" class="pill" data-open="'+attr(a.id)+'">'+esc(types[a.type])+' · '+esc(a.name)+'</button>').join('')+'</div>':'';
+    return found.length?'<div class="tags">'+found.map(a=>'<span class="tag-pair"><button type="button" class="pill" data-open="'+attr(a.id)+'">'+esc(types[a.type])+' · '+esc(a.name)+'</button>'+completion(a)+'</span>').join('')+'</div>':'';
   }
   function sourceQuote(text,ref) {return '<blockquote class="quote">'+highlight(text)+(ref?'<footer>'+esc(ref)+'</footer>':'')+'</blockquote>';}
   function assetDetail(a) {
@@ -176,7 +195,7 @@
     const refs=related.length?episodeMatches(related):'';
     const aliases=(a.aliases||[]).map(display).filter(Boolean);
     const evidence=(a.evidence||[]).map(e=>sourceQuote(e.text,e.ref)).join('');
-    return '<div class="drawer-kicker">'+pill(a.type)+'<span class="mono">'+esc(a.id)+'</span></div><h2 class="drawer-title" id="detail-title">'+esc(a.name)+'</h2>'+
+    return '<div class="drawer-kicker">'+pill(a.type)+'<span class="mono">'+esc(a.id)+'</span></div><h2 class="drawer-title" id="detail-title">'+esc(a.name)+'</h2><div class="detail-completion">'+completion(a)+'<span data-progress-feedback role="status"></span></div>'+
       (aliases.length?'<p class="muted">别名 · '+esc(aliases.join('、'))+'</p>':'')+'<p class="intro">'+highlight(a.summary)+'</p>'+
       section('制作资料',fields(a.detail||[]))+section('关联资产',assetTags(a.links))+section('关联集数 · '+new Set(related.map(s=>s.ep)).size,refs)+section('原文依据',evidence);
   }
@@ -204,9 +223,10 @@
   function render(){
     const old=state;
     state=readState();
-    const key=JSON.stringify([state.view,state.q,state.ep,state.scene,state.page]);
+    const key=JSON.stringify([state.view,state.q,state.ep,state.scene,state.page,state.progress]);
     if(key!==listKey){renderList();listKey=key;}
     renderDetail();
+    paintProgress();
     if(!state.item && !state.mode && state.view==='shot' && state.ep && (old.ep!==state.ep || old.at!==state.at || old.scene!==state.scene)){
       const target=(state.at&&document.querySelector('[data-shot="'+CSS.escape(state.at)+'"]'))||(state.scene&&document.querySelector('[data-scene="'+CSS.escape(state.scene)+'"]'))||document.querySelector('.script-episode');
       if(target) requestAnimationFrame(()=>target.scrollIntoView({block:'start'}));
@@ -222,6 +242,73 @@
     if(!node.open && id) opener=id;
     change({q:query.value,item:id,mode},{depth:(history.state?.depth||0)+1});
   }
+  function progressInfo() {
+    if(actionError) return actionError;
+    if(!progressClient) return '共享进度暂不可用';
+    if(progress.error) return progress.ready?'同步失败，显示上次确认的进度':'共享进度暂未取得，请重试';
+    if(progress.saving.size) return '正在保存';
+    if(progress.syncing) return '正在同步';
+    return progress.ready?'':'等待读取';
+  }
+  function paintProgress() {
+    const count=assets.reduce((n,a)=>n+Number(progress.done.has(keyOf(a))),0);
+    const meter=$('progress-meter');
+    meter.max=Math.max(1,assets.length);
+    if(progress.ready) meter.value=count; else meter.removeAttribute('value');
+    $('progress-count').textContent='已完成 '+(progress.ready?number(count):'—')+' / '+number(assets.length);
+    const message=progressInfo();
+    $('progress-message').textContent=message;
+    $('progress-refresh').disabled=!progressClient||progress.syncing;
+    $('progress-settings').disabled=!editor;
+    for(const feedback of document.querySelectorAll('[data-progress-feedback]')) feedback.textContent=message;
+    for(const label of document.querySelectorAll('[data-completion]')){
+      const id=label.dataset.completion, box=label.querySelector('input');
+      const saving=progress.saving.has(id),waiting=confirmations.has(id);
+      const done=progress.ready&&progress.done.has(id);
+      box.checked=done;
+      box.indeterminate=!progress.ready || saving || waiting;
+      box.disabled=!progress.ready || !editor || saving || waiting;
+      label.dataset.state=!progress.ready?'unknown':saving||waiting?'pending':done?'done':'unfinished';
+      label.querySelector('span').textContent=!progress.ready?'进度未知':saving?'保存中':waiting?'待确认':done?'已完成':'未完成';
+    }
+  }
+  function membership(snapshot) {
+    return snapshot.ready?assets.filter(a=>snapshot.done.has(keyOf(a))).map(keyOf).join(','):'?';
+  }
+  let previousMembership=membership(progress);
+  function receiveProgress() {
+    progress=progressClient?.snapshot() || unknownProgress;
+    const current=membership(progress);
+    if(isAssetView(state.view)&&state.progress&&current!==previousMembership&&query.value===state.q) renderList();
+    previousMembership=current;
+    paintProgress();
+  }
+  async function refreshProgress() {
+    actionError='';
+    try { await progressClient.refresh(); }
+    catch { /* The shared client publishes the read error and clears it after a successful retry. */ }
+    finally { receiveProgress(); }
+  }
+  async function toggleProgress(box) {
+    const id=box.closest('[data-completion]').dataset.completion, desired=box.checked;
+    if(!progress.ready||!editor||confirmations.has(id)||progress.saving.has(id)){paintProgress();return;}
+    confirmations.add(id);
+    actionError='';
+    paintProgress();
+    try { await editor.toggle(id,desired,box); }
+    catch { actionError='保存未成功，请重试'; }
+    finally { confirmations.delete(id);receiveProgress(); }
+  }
+  $('progress-refresh').onclick=refreshProgress;
+  $('progress-settings').onclick=async event=>{
+    actionError='';
+    try { await editor.open(event.currentTarget); }
+    catch { actionError='编辑设置暂不可用'; }
+    receiveProgress();
+  };
+  document.addEventListener('change',event=>{
+    if(event.target.matches('[data-completion] input')) void toggleProgress(event.target);
+  });
   if(data.title) document.title=display(data.title)+' · 剧本制作台';
   $('scope').textContent=(episodes.length?'第 '+episodes[0]+'–'+episodes.at(-1)+' 集':'第 1–72 集')+'  /  '+number(assets.length)+' 项资产  /  '+number(shots.length)+' 个镜头';
   $('downloads').hidden=!downloads.length;
@@ -230,7 +317,8 @@
   node.addEventListener('click',e=>{if(e.target===node && e.clientX<node.getBoundingClientRect().left)closeDrawer(true);});
   $('episode').onchange=e=>filterChange({ep:e.target.value,scene:''});
   $('scene').onchange=e=>filterChange({scene:e.target.value});
-  $('clear').onclick=()=>filterChange({q:'',ep:'',scene:''});
+  $('progress-filter').onchange=e=>filterChange({progress:e.target.value});
+  $('clear').onclick=()=>filterChange({q:'',ep:'',scene:'',progress:''});
   query.oninput=()=>{clearTimeout(inputTimer);inputTimer=setTimeout(()=>change({q:query.value,page:1},{replace:true}),100);};
   query.onkeydown=e=>{if(e.key==='Enter')change({q:query.value,page:1},{replace:true});};
   document.addEventListener('keydown',e=>{if(e.key==='/' && !e.ctrlKey && !e.metaKey && !node.open && !['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)){e.preventDefault();query.focus();}});
@@ -239,9 +327,11 @@
     if(b.dataset.open) openItem(b.dataset.open);
     else if(b.dataset.view) filterChange({view:b.dataset.view});
     else if(b.dataset.page) {change({q:query.value,page:Number(b.dataset.page)});$('heading').scrollIntoView({block:'nearest'});}
-    else if(b.hasAttribute('data-reset')) filterChange({q:'',ep:'',scene:''});
+    else if(b.hasAttribute('data-reset')) filterChange({q:'',ep:'',scene:'',progress:''});
   });
   window.addEventListener('hashchange',render);
   window.addEventListener('popstate',render);
   render();
+  progressClient?.subscribe(receiveProgress);
+  if(progressClient&&!progress.ready&&!progress.syncing&&!progress.error) void refreshProgress();
 })();

@@ -6,7 +6,10 @@
   <meta name="theme-color" content="#22251f">
   <title>穿越红果反派 · 剧本制作台</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="progress-editor.css">
   <script src="data.js" defer></script>
+  <script src="progress.js" defer></script>
+  <script src="progress-editor.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -25,12 +28,17 @@
         <div class="sheet front"><div class="page-kicker">分镜工作稿</div><div class="page-head">穿越红果反派</div><div class="page-rule"></div><div class="frame"><div class="frame-grid"></div><i></i><b></b></div><div class="script-rules"></div></div>
       </div>
     </section>
+    <section class="progress-panel" aria-labelledby="progress-heading">
+      <div class="shared-count"><h2 id="progress-heading">资产制作进度</h2><strong id="progress-count">正在读取</strong></div>
+      <progress id="progress-meter" aria-label="全剧资产完成进度"></progress>
+      <div class="progress-actions"><span id="progress-message" role="status"></span><button type="button" id="progress-refresh" class="small-btn">刷新</button><button type="button" id="progress-settings" class="small-btn">编辑设置</button></div>
+    </section>
     <div class="workspace">
       <aside class="rail"><h2>制作目录</h2><nav id="nav" aria-label="资料类型"></nav></aside>
       <section class="results" aria-labelledby="heading">
         <div class="section-head"><h2 id="heading">分集分镜</h2><div id="totals" class="sub"></div></div>
         <div class="searchbox"><span class="magnify" aria-hidden="true"></span><input type="search" id="query" placeholder="搜索人物、场景、道具或台词…" aria-label="搜索人物、场景、道具或台词" autocomplete="off"><kbd>/</kbd></div>
-        <div class="filters"><label>集数 <select id="episode"><option value="">全部集数</option></select></label><label>场景 <select id="scene"><option value="">全部场景</option></select></label><button class="plain" type="button" id="clear" hidden>清除筛选</button></div>
+        <div class="filters"><label>集数 <select id="episode"><option value="">全部集数</option></select></label><label>场景 <select id="scene"><option value="">全部场景</option></select></label><label id="progress-filter-label" hidden>制作状态 <select id="progress-filter"><option value="">全部状态</option><option value="unfinished">未完成</option><option value="completed">已完成</option></select></label><button class="plain" type="button" id="clear" hidden>清除筛选</button></div>
         <div id="results"></div>
       </section>
     </div>

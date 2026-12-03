@@ -1,0 +1,117 @@
+.progress-editor {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  width: min(580px, calc(100vw - 32px));
+  height: auto;
+  max-width: none;
+  max-height: min(88vh, 850px);
+  max-height: min(88dvh, 850px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--ink, #242720);
+  background: var(--surface, #fcfcf8);
+  border: 1px solid var(--line, #d9ddcf);
+  border-radius: 12px;
+  box-shadow: 0 20px 70px #11190f38;
+  font-size: 1rem;
+  line-height: 1.55;
+}
+.progress-editor::backdrop { background: rgb(25 32 24 / 53%); }
+.progress-editor [hidden] { display: none !important; }
+.pe-header, .pe-footer {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding: 1rem 1.35rem;
+  background: var(--surface, #fcfcf8);
+}
+.pe-header { justify-content: space-between; border-bottom: 1px solid var(--line, #d9ddcf); }
+.pe-header h2 { font-size: 1.4rem; line-height: 1.3; margin: 0; }
+.pe-header h2:focus { outline: none; }
+.pe-content { padding: 1.1rem 1.35rem .75rem; }
+.progress-editor h3 { font-size: 1.04rem; line-height: 1.45; margin: 0 0 .45rem; }
+.pe-summary { font-weight: 650; overflow-wrap: anywhere; }
+.pe-manual, .pe-auth, .pe-connected { margin-top: 1.1rem; }
+.pe-form { margin-top: .6rem; }
+.pe-auth { padding-top: .7rem; border-top: 1px solid var(--line, #d9ddcf); }
+.pe-auth summary { font-weight: 650; cursor: pointer; padding: .3rem 0; }
+.pe-quick { display: inline-flex; align-items: center; margin: .6rem 0 .1rem; text-decoration: none; }
+.pe-hint, .pe-small, .pe-steps { color: #484f44; overflow-wrap: anywhere; }
+.pe-small { margin: .3rem 0 .65rem; font-size: .88rem; }
+.pe-steps { margin: .5rem 0 0; padding-left: 1.55rem; }
+.pe-steps li + li { margin-top: .4rem; }
+.pe-command-row { display: flex; gap: .45rem; margin-top: .35rem; align-items: stretch; }
+.pe-command, .pe-token {
+  border: 1px solid #a9b39f;
+  border-radius: 5px;
+  font-size: 1rem;
+  color: var(--ink, #242720);
+  padding: .5rem .6rem;
+  background: white;
+  min-width: 0;
+  max-width: 100%;
+}
+.pe-command { flex: 1; font-family: var(--mono, monospace); background: #f2f4ec; }
+.pe-token { width: 100%; }
+.pe-label { display: block; margin: .7rem 0 .2rem; font-weight: 650; }
+.progress-editor .pe-link {
+  color: #354e35;
+  text-decoration: underline;
+  text-decoration-thickness: .08em;
+  text-underline-offset: .17em;
+}
+.pe-button {
+  background: var(--surface, #fcfcf8);
+  color: var(--ink, #242720);
+  font: inherit;
+  line-height: 1.3;
+  border: 1px solid #b3bda9;
+  border-radius: 5px;
+  padding: .48rem .8rem;
+  min-height: 2.45rem;
+  cursor: pointer;
+}
+.pe-button:not(:disabled):hover { background: #edf1e6; }
+.pe-button.pe-primary {
+  border-color: #405d42;
+  background: #405d42;
+  color: #fff;
+  font-weight: 650;
+}
+.pe-button.pe-primary:not(:disabled):hover { background: #2f4933; }
+.pe-connected .pe-button { margin: .5rem .4rem 0 0; }
+.pe-footer { border-top: 1px solid var(--line, #d9ddcf); justify-content: flex-end; flex-wrap: wrap; }
+.pe-feedback { padding: 0 1.35rem; }
+.pe-status:not(:empty), .pe-error:not(:empty) {
+  border-left: 3px solid #54744e;
+  margin: .4rem 0 .8rem;
+  background: #eaf0e5;
+  padding: .55rem .75rem;
+  overflow-wrap: anywhere;
+}
+.pe-error:not(:empty) { border-color: #973e2f; background: #f8eae5; color: #702c20; }
+.progress-editor :is(button, input, a, summary):focus-visible { outline: 3px solid #9b5a35; outline-offset: 2px; }
+.pe-toast:empty { display: none; }
+.pe-toast:not(:empty) {
+  pointer-events: none;
+  position: fixed;
+  z-index: 20;
+  inset: auto max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) auto;
+  max-width: min(32rem, calc(100vw - 2rem));
+  padding: .75rem 1rem;
+  border-radius: 7px;
+  background: #253829;
+  color: #fff;
+  box-shadow: 0 4px 18px #151e1730;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  .progress-editor { width: calc(100vw - 20px); max-height: 92vh; max-height: 92dvh; }
+  .pe-header, .pe-content, .pe-feedback, .pe-footer { padding-left: 1rem; padding-right: 1rem; }
+  .pe-command-row { flex-wrap: wrap; }
+  .pe-command { flex-basis: 10rem; }
+  .pe-button { min-height: 2.75rem; }
+}
