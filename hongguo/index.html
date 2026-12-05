@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN" data-project="hongguo">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#22251f">
+  <meta name="referrer" content="no-referrer">
+  <title>穿越红果反派，从整治不烧心开始 · 剧本制作台</title>
+  <link rel="stylesheet" href="../style.css?v=library-1">
+  <link rel="stylesheet" href="../progress-editor.css">
+  <script src="../crew-endpoint.js" defer></script>
+  <script src="../progress.js?v=library-1" defer></script>
+  <script src="../data.js?v=101-1" defer></script>
+  <script src="../progress-editor.js?v=crew-1" defer></script>
+  <script src="../app.js?v=library-1" defer></script>
+</head>
+<body>
+  <header class="top"><div class="bar">
+    <a href="../index.html" class="brand" aria-label="返回选剧首页"><span class="clapper" aria-hidden="true"></span>剧本制作台</a>
+    <nav class="bar-actions" aria-label="剧目资料"><a class="library-back" href="../index.html">切换剧目</a><a href="#view=all">全剧检索</a><button id="downloads" class="download" type="button" hidden><span aria-hidden="true">↓</span> 下载资料</button></nav>
+  </div></header>
+  <main class="wrap">
+    <section class="cover" aria-labelledby="project-title">
+      <div class="cover-copy"><div class="eyebrow"><i></i> 剧目档案</div>
+        <h1 id="project-title">穿越红果反派，<br>从整治不烧心开始</h1>
+        <p id="scope">第 1–101 集</p>
+      </div>
+      <div class="cover-art" aria-hidden="true">
+        <div class="sheet back"></div><div class="sheet middle"></div>
+        <div class="sheet front"><div class="page-kicker">分镜工作稿</div><div class="page-head">穿越红果反派</div><div class="page-rule"></div><div class="frame"><div class="frame-grid"></div><i></i><b></b></div><div class="script-rules"></div></div>
+      </div>
+    </section>
+    <section class="progress-panel" aria-labelledby="progress-heading">
+      <div class="shared-count"><h2 id="progress-heading">资产制作进度</h2><strong id="progress-count">正在读取</strong></div>
+      <progress id="progress-meter" aria-label="全剧资产完成进度"></progress>
+      <div class="progress-actions">
+        <span id="progress-access">只读</span>
+        <span id="progress-message" role="status"></span>
+        <details><summary>同步说明</summary><small>打开普通链接可查看制作进度。剧组成员用专用链接进入后，勾选或取消勾选即可保存。页面每 30 秒同步一次。</small></details>
+        <button type="button" id="progress-refresh" class="small-btn">刷新</button><button type="button" id="progress-settings" class="small-btn" hidden>重连剧组入口</button>
+      </div>
+    </section>
+    <div class="workspace">
+      <aside class="rail"><h2>制作目录</h2><nav id="nav" aria-label="资料类型"></nav></aside>
+      <section class="results" aria-labelledby="heading">
+        <div class="section-head"><h2 id="heading">分集分镜</h2><div id="totals" class="sub"></div></div>
+        <div class="searchbox"><span class="magnify" aria-hidden="true"></span><input type="search" id="query" placeholder="搜索人物、场景、道具或台词…" aria-label="搜索人物、场景、道具或台词" autocomplete="off"><kbd>/</kbd></div>
+        <div class="filters"><label>集数 <select id="episode"><option value="">全部集数</option></select></label><label>场景 <select id="scene"><option value="">全部场景</option></select></label><label id="progress-filter-label" hidden>制作状态 <select id="progress-filter"><option value="">全部状态</option><option value="unfinished">未完成</option><option value="completed">已完成</option></select></label><button class="plain" type="button" id="clear" hidden>清除筛选</button></div>
+        <div id="results"></div>
+      </section>
+    </div>
+  </main>
+  <dialog id="drawer" aria-labelledby="detail-title"><div class="dialog-top"><button id="back" class="plain" type="button">返回上一项</button><button id="close" class="close" aria-label="关闭详情" type="button">×</button></div><article id="detail"></article></dialog>
+  <noscript>请启用 JavaScript 查看本剧资料。</noscript>
+</body></html>

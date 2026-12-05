@@ -7,9 +7,14 @@
         url.pathname === '/' && !url.search && !url.hash) origin = url.origin;
   } catch { /* The downloadable site can operate without a service configuration. */ }
   const offlineFile = location.protocol === 'file:';
-  const scope = 'hongguo101:' + location.pathname + ':' + origin;
+  const project = document.documentElement.dataset.project || 'hongguo';
+  const oldReader = document.documentElement.dataset.project === 'hongguo';
+  const rootPath = oldReader ? new URL('../', location.href).pathname : location.pathname;
+  const projectPath = project === 'chuunibyou' ? new URL('./', location.href).pathname : rootPath;
+  const scope = (project === 'chuunibyou' ? 'chuunibyou105:' : 'hongguo101:') + projectPath + ':' + origin;
   const tokenSlot = scope + ':crew-key';
   const cacheSlot = scope + ':last-progress';
+  const oldIndexScope = oldReader ? 'hongguo101:' + rootPath + 'index.html:' + origin : '';
   const listeners = new Set();
   const pending = new Map();
   const tokenFormat = /^[A-Za-z0-9_-]{43}$/;
@@ -27,6 +32,19 @@
       else sessionStorage.setItem(key, value);
     } catch { /* This tab can still use its in-memory state. */ }
   }
+  function legacyReload() {
+    if (!oldReader) return false;
+    const slot = 'hongguo:legacy-return:' + location.pathname;
+    const record = stored(slot);
+    if (!record) return false;
+    remember(slot, '');
+    try {
+      const {path,time} = JSON.parse(record);
+      const age = Date.now() - time;
+      return Number.isFinite(age) && age >= 0 && age < 30000 &&
+        (path === rootPath || path === rootPath + 'index.html');
+    } catch { return false; }
+  }
   function applyLink(initial) {
     const url = new URL(location.href);
     const fragment = new URLSearchParams(url.hash.slice(1));
@@ -40,16 +58,20 @@
     }
     if (!initial && !keys.length && previouslyCrew === crew) return false;
     let candidate = '';
+    const resumed = initial && legacyReload();
     if (crew && keys.length === 1 && tokenFormat.test(keys[0])) {
       candidate = keys[0];
     } else if (crew && !keys.length) {
       // A newly opened tab may inherit a copy of its opener's sessionStorage.
       // Only a reload or history restoration can recover a scrubbed crew link.
       const nav = window.performance?.getEntriesByType?.('navigation')?.[0]?.type;
-      if (nav === 'reload' || nav === 'back_forward') candidate = stored(tokenSlot);
+      if (nav === 'reload' || nav === 'back_forward' || resumed) {
+        candidate = stored(tokenSlot) || (oldIndexScope && stored(oldIndexScope + ':crew-key'));
+      }
     }
     token = tokenFormat.test(candidate) ? candidate : '';
     remember(tokenSlot, token);
+    if (oldIndexScope) remember(oldIndexScope + ':crew-key', '');
     authGeneration++;
     editor = false;
     connecting = null;
@@ -190,10 +212,11 @@
   function start() {
     if (started) return;
     started = true;
-    const saved = stored(cacheSlot);
+    const saved = stored(cacheSlot) || (oldIndexScope && stored(oldIndexScope + ':last-progress'));
     if (saved && !offlineFile) {
-      try { done = checkedIds(JSON.parse(saved)); stale = true; }
+      try { done = checkedIds(JSON.parse(saved)); stale = true; retain(); }
       catch { remember(cacheSlot, ''); }
+      if (oldIndexScope) remember(oldIndexScope + ':last-progress', '');
     }
     if (crew && token && origin) reconnect().catch(() => {});
     refresh().catch(() => {});

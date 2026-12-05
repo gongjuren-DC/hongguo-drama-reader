@@ -3,53 +3,84 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#22251f">
+  <meta name="theme-color" content="#f4f3ec">
   <meta name="referrer" content="no-referrer">
-  <title>穿越红果反派 · 剧本制作台</title>
-  <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="progress-editor.css">
-  <script src="crew-endpoint.js" defer></script>
-  <script src="progress.js?v=crew-1" defer></script>
-  <script src="data.js?v=101-1" defer></script>
-  <script src="progress-editor.js?v=crew-1" defer></script>
-  <script src="app.js?v=crew-1" defer></script>
+  <title>剧目目录 · 剧本制作台</title>
+  <script>
+    (() => {
+      const url = new URL(location.href);
+      const hash = new URLSearchParams(url.hash.slice(1));
+      const routeKeys = ['view','q','ep','scene','page','item','mode','at','progress','key'];
+      if (!url.searchParams.has('crew') && !routeKeys.some(key => hash.has(key))) return;
+      const target = new URL('hongguo/' + (url.protocol === 'file:' ? 'index.html' : ''), url);
+      target.search = url.search;
+      target.hash = url.hash;
+      const nav = performance.getEntriesByType('navigation')[0]?.type;
+      if (url.searchParams.get('crew') === '1' && !hash.has('key') && (nav === 'reload' || nav === 'back_forward')) {
+        try { sessionStorage.setItem('hongguo:legacy-return:' + target.pathname, JSON.stringify({path:url.pathname,time:Date.now()})); }
+        catch { /* The original crew link remains usable if storage is disabled. */ }
+      }
+      location.replace(target.href);
+    })();
+  </script>
+  <link rel="stylesheet" href="style.css?v=library-1">
 </head>
-<body>
-  <header class="top"><div class="bar">
-    <a href="#" class="brand" aria-label="剧本制作台首页"><span class="clapper" aria-hidden="true"></span>剧本制作台</a>
-    <nav class="bar-actions" aria-label="剧目资料"><a href="#view=all">全剧检索</a><button id="downloads" class="download" type="button" hidden><span aria-hidden="true">↓</span> 下载资料</button></nav>
-  </div></header>
-  <main class="wrap">
-    <section class="cover" aria-labelledby="project-title">
-      <div class="cover-copy"><div class="eyebrow"><i></i> 剧目档案</div>
-        <h1 id="project-title">穿越红果反派，<br>从整治不烧心开始</h1>
-        <p id="scope">第 1–101 集</p>
-      </div>
-      <div class="cover-art" aria-hidden="true">
-        <div class="sheet back"></div><div class="sheet middle"></div>
-        <div class="sheet front"><div class="page-kicker">分镜工作稿</div><div class="page-head">穿越红果反派</div><div class="page-rule"></div><div class="frame"><div class="frame-grid"></div><i></i><b></b></div><div class="script-rules"></div></div>
-      </div>
-    </section>
-    <section class="progress-panel" aria-labelledby="progress-heading">
-      <div class="shared-count"><h2 id="progress-heading">资产制作进度</h2><strong id="progress-count">正在读取</strong></div>
-      <progress id="progress-meter" aria-label="全剧资产完成进度"></progress>
-      <div class="progress-actions">
-        <span id="progress-access">只读</span>
-        <span id="progress-message" role="status"></span>
-        <details><summary>同步说明</summary><small>打开普通链接可查看制作进度。剧组成员用专用链接进入后，勾选或取消勾选即可保存。页面每 30 秒同步一次。</small></details>
-        <button type="button" id="progress-refresh" class="small-btn">刷新</button><button type="button" id="progress-settings" class="small-btn" hidden>重连剧组入口</button>
-      </div>
-    </section>
-    <div class="workspace">
-      <aside class="rail"><h2>制作目录</h2><nav id="nav" aria-label="资料类型"></nav></aside>
-      <section class="results" aria-labelledby="heading">
-        <div class="section-head"><h2 id="heading">分集分镜</h2><div id="totals" class="sub"></div></div>
-        <div class="searchbox"><span class="magnify" aria-hidden="true"></span><input type="search" id="query" placeholder="搜索人物、场景、道具或台词…" aria-label="搜索人物、场景、道具或台词" autocomplete="off"><kbd>/</kbd></div>
-        <div class="filters"><label>集数 <select id="episode"><option value="">全部集数</option></select></label><label>场景 <select id="scene"><option value="">全部场景</option></select></label><label id="progress-filter-label" hidden>制作状态 <select id="progress-filter"><option value="">全部状态</option><option value="unfinished">未完成</option><option value="completed">已完成</option></select></label><button class="plain" type="button" id="clear" hidden>清除筛选</button></div>
-        <div id="results"></div>
-      </section>
+<body class="library-page">
+  <header class="top"><div class="bar"><a href="./index.html" class="brand"><span class="clapper" aria-hidden="true"></span>剧本制作台</a></div></header>
+  <main class="library-main">
+    <div class="library-heading"><h1>剧目目录</h1><span>2 部剧目</span></div>
+    <div class="production-grid">
+      <article class="production hongguo">
+        <a class="production-cover" data-show="hongguo" href="hongguo/index.html#view=shot" aria-labelledby="hongguo-name">
+          <span class="production-range">第 1–101 集</span>
+          <h2 id="hongguo-name">穿越红果反派，<br>从整治不烧心开始</h2>
+          <span class="cover-sheets" aria-hidden="true"><i></i><i></i><i></i></span>
+        </a>
+        <nav class="production-actions" aria-label="穿越红果反派制作资料">
+          <a data-show="hongguo" href="hongguo/index.html#view=shot">分集分镜</a>
+          <a data-show="hongguo" href="hongguo/index.html#view=all">全剧检索</a>
+          <a data-show="hongguo" href="hongguo/index.html#mode=files">下载资料</a>
+        </nav>
+      </article>
+      <article class="production chuunibyou">
+        <a class="production-cover" data-show="chuunibyou" href="chuunibyou/index.html#view=shot" aria-labelledby="chuunibyou-name">
+          <span class="production-range">第 1–105 集</span>
+          <h2 id="chuunibyou-name">人气至上，<br>我扮演史上最强中二病</h2>
+          <span class="cover-sheets" aria-hidden="true"><i></i><i></i><i></i></span>
+        </a>
+        <nav class="production-actions" aria-label="人气至上制作资料">
+          <a data-show="chuunibyou" href="chuunibyou/index.html#view=shot">分集分镜</a>
+          <a data-show="chuunibyou" href="chuunibyou/index.html#view=all">全剧检索</a>
+          <a data-show="chuunibyou" href="chuunibyou/index.html#mode=files">下载资料</a>
+        </nav>
+      </article>
     </div>
+    <form class="library-search" id="library-search" role="search" aria-labelledby="search-heading">
+      <h2 id="search-heading">检索制作资料</h2>
+      <div class="library-search-row">
+        <select id="search-show" aria-label="选择要检索的剧目">
+          <option value="hongguo">穿越红果反派，从整治不烧心开始</option>
+          <option value="chuunibyou">人气至上，我扮演史上最强中二病</option>
+        </select>
+        <input type="search" id="library-query" aria-label="角色、道具、场景或台词关键词" placeholder="角色、道具、场景或台词" autocomplete="off">
+        <button type="submit">检索</button>
+      </div>
+    </form>
   </main>
-  <dialog id="drawer" aria-labelledby="detail-title"><div class="dialog-top"><button id="back" class="plain" type="button">返回上一项</button><button id="close" class="close" aria-label="关闭详情" type="button">×</button></div><article id="detail"></article></dialog>
-  <noscript>请启用 JavaScript 查看本剧资料。</noscript>
-</body></html>
+  <script>
+    (() => {
+      const online = location.protocol !== 'file:';
+      const reader = slug => slug + '/' + (online ? '' : 'index.html');
+      for (const link of document.querySelectorAll('a[data-show]')) link.href = reader(link.dataset.show) + link.hash;
+      document.getElementById('library-search').addEventListener('submit', event => {
+        event.preventDefault();
+        const slug = document.getElementById('search-show').value;
+        const query = document.getElementById('library-query').value.trim();
+        const params = new URLSearchParams({view:'all'});
+        if (query) params.set('q', query);
+        location.assign(reader(slug === 'chuunibyou' ? slug : 'hongguo') + '#' + params);
+      });
+    })();
+  </script>
+</body>
+</html>

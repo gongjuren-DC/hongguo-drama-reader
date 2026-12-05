@@ -2,6 +2,8 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const data = window.DRAMA || {};
+  // The original production files retain their published addresses at the site root.
+  const downloadPrefix = document.documentElement.dataset.project === 'hongguo' ? '../' : '';
   const assets = Array.isArray(data.assets) ? data.assets : [];
   const shots = (Array.isArray(data.shots) ? data.shots : []).filter(s => Number.isSafeInteger(s.ep) && s.ep >= 1);
   const downloads = (Array.isArray(data.downloads) ? data.downloads : []).filter(d => d && typeof d.url === 'string' && !/^(?:[a-z]+:|[\\/]{1,2})/i.test(d.url) && !d.url.split(/[\\/]/).includes('..'));
@@ -82,14 +84,15 @@
     return '#'+attr(params.toString());
   }
   function episodeDirectory() {
-    return '<section class="episode-index"><div class="group-head"><h3>选择集数</h3><a class="plain" download href="downloads/分集分镜.zip">下载全剧 TXT</a></div><nav class="episode-links" aria-label="按集阅读">'+episodes.map(ep=>'<a href="'+episodeHref(ep)+'">第'+ep+'集</a>').join('')+'</nav></section>';
+    return '<section class="episode-index"><div class="group-head"><h3>选择集数</h3><a class="plain" download href="'+downloadPrefix+'downloads/分集分镜.zip">下载全剧 TXT</a></div><nav class="episode-links" aria-label="按集阅读">'+episodes.map(ep=>'<a href="'+episodeHref(ep)+'">第'+ep+'集</a>').join('')+'</nav></section>';
   }
   function shotText(s,showLocation=false) {
     const settings=[String(s.space||'').replace(/^(?:S[1-4]|O[12]|X)\s*/i,''),s.size,s.lens,s.angle,s.move,s.kind].filter(Boolean).join('、');
     const line=(name,value,klass='')=>'<p class="script-line '+klass+'">'+(name?'<b>'+name+'　</b>':'')+highlight(value)+'</p>';
     const source=s.sourceExcerpt?sourceQuote(s.sourceExcerpt,s.ref):'<p>'+esc(s.ref)+'</p>';
     const materials='<details class="beat-material"><summary>制作资料</summary>'+assetTags(s.assetIds)+source+'</details>';
-    return '<div class="script-beat" data-shot="'+attr(s.id)+'">'+(showLocation?line('拍摄位置',s.location,'technical'):'')+line('',s.visual,'action')+
+    const shotNumber=data.showShotNumbers && Number.isSafeInteger(s.seq) ? '<h5 class="shot-number">镜头 '+String(s.seq).padStart(4,'0')+'</h5>' : '';
+    return '<div class="script-beat" data-shot="'+attr(s.id)+'">'+shotNumber+(showLocation?line('拍摄位置',s.location,'technical'):'')+line('',s.visual,'action')+
       line('台词',s.dialogue||'无','spoken')+line('摄影',settings,'technical')+
       line('光影',s.light,'technical')+line('色调',s.color,'technical')+
       line('人声',s.voice||'无','technical')+line('音效',s.sfx||'无','technical')+materials+'</div>';
@@ -105,7 +108,7 @@
       const paragraphs=items.map((s,i)=>shotText(s,Boolean(s.location)&&s.location!==items[i-1]?.location&&(i>0||!title.includes(s.location)))).join('');
       return '<section class="script-scene" data-scene="'+attr(scene)+'"><h4>'+esc(title)+'</h4>'+paragraphs+'</section>';
     }).join('');
-    return '<article class="script-episode"><div class="read-head"><h3>第'+ep+'集</h3><a class="small-btn" download href="downloads/episodes/第'+String(ep).padStart(2,'0')+'集.txt">下载本集 TXT</a></div>'+nav+body+nav+'</article>';
+    return '<article class="script-episode"><div class="read-head"><h3>第'+ep+'集</h3><a class="small-btn" download href="'+downloadPrefix+'downloads/episodes/第'+String(ep).padStart(2,'0')+'集.txt">下载本集 TXT</a></div>'+nav+body+nav+'</article>';
   }
   function episodeMatches(list,showSnippet=false) {
     const groups=new Map();
@@ -211,7 +214,7 @@
     const key=isDownload?'files':id, changed=drawerKey!==key;
     drawerKey=key;
     let html;
-    if(isDownload) html='<h2 class="drawer-title" id="detail-title">下载资料</h2><div class="file-list">'+downloads.map(d=>'<a download href="'+attr(d.url)+'">'+esc(d.name)+'</a>').join('')+'</div>';
+    if(isDownload) html='<h2 class="drawer-title" id="detail-title">下载资料</h2><div class="file-list">'+downloads.map(d=>'<a download href="'+attr(downloadPrefix+d.url)+'">'+esc(d.name)+'</a>').join('')+'</div>';
     else if(byAsset.has(id)) html=assetDetail(byAsset.get(id));
     else if(byShot.has(id)) html=shotDetail(byShot.get(id));
     else html='<h2 id="detail-title">未找到该条目</h2>';
