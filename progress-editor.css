@@ -4,6 +4,34 @@
   font-weight: 650;
 }
 .completion:has(input:disabled) { cursor: default; }
+#progress-login-dialog {
+  inset: 0;
+  margin: auto;
+  width: min(25rem, calc(100% - 2rem));
+  height: fit-content;
+  max-height: calc(100dvh - 2rem);
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  box-shadow: 0 12px 50px #18251b35;
+}
+#progress-login-form { display: grid; gap: .65rem; }
+#progress-login-title { font-size: 1.3rem; }
+#progress-login-help { color: var(--muted); font-size: .92rem; }
+#progress-login-form label { margin-top: .25rem; font-weight: 650; }
+#progress-password {
+  width: 100%;
+  min-width: 0;
+  padding: .55rem .7rem;
+  border: 1px solid #98a590;
+  border-radius: 4px;
+  background: #fff;
+}
+#progress-login-error { color: #98362b; font-size: .9rem; }
+#progress-login-error:empty { display: none; }
+.pe-actions { display: flex; justify-content: flex-end; gap: .6rem; margin-top: .45rem; }
+.pe-actions button { padding: .5rem .85rem; }
+#progress-login-submit { background: var(--green); color: #fff; }
 .pe-toast:empty { display: none; }
 .pe-toast:not(:empty) {
   pointer-events: none;

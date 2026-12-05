@@ -264,7 +264,9 @@
     $('progress-count').textContent='已完成 '+(progress.ready?number(count):'—')+' / '+number(assets.length);
     const message=progressInfo();
     $('progress-message').textContent=message;
-    $('progress-access').textContent=progress.offlineFile?'离线只读':progress.editor?'剧组可编辑':progress.connecting?'正在验证剧组链接':progress.crew?'剧组入口 · 只读':'普通只读';
+    $('progress-access').textContent=progress.offlineFile?'离线只读':progress.editor?'剧组可编辑':progress.connecting?'正在验证编辑权限':progress.crew?'剧组入口 · 只读':'普通只读';
+    $('progress-login').hidden=!editor||!progress.canLogin||progress.editor;
+    $('progress-logout').hidden=!progress.editor;
     $('progress-refresh').disabled=!progressClient||progress.syncing||progress.offlineFile;
     $('progress-settings').hidden=!progress.canReconnect||progress.editor||!progress.authError;
     $('progress-settings').disabled=!editor||progress.connecting;

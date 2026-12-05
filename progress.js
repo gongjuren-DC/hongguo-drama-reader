@@ -13,12 +13,14 @@
   const projectPath = project === 'chuunibyou' ? new URL('./', location.href).pathname : rootPath;
   const scope = (project === 'chuunibyou' ? 'chuunibyou105:' : 'hongguo101:') + projectPath + ':' + origin;
   const tokenSlot = scope + ':crew-key';
+  const passwordSlot = scope + ':password-session';
   const cacheSlot = scope + ':last-progress';
   const oldIndexScope = oldReader ? 'hongguo101:' + rootPath + 'index.html:' + origin : '';
   const listeners = new Set();
   const pending = new Map();
   const tokenFormat = /^[A-Za-z0-9_-]{43}$/;
   let done = null, known = null, token = '', crew = false, editor = false;
+  let dedicatedLink = false, passwordAttempt = false;
   let authError = '', readError = '', writeError = '', stale = false;
   let authGeneration = 0, revision = 0, connecting = null, reading = null;
   let started = false, timer = null, lastRead = 0;
@@ -49,33 +51,37 @@
     const url = new URL(location.href);
     const fragment = new URLSearchParams(url.hash.slice(1));
     const keys = fragment.getAll('key');
-    const previouslyCrew = crew;
-    crew = !offlineFile && url.searchParams.getAll('crew').length === 1 && url.searchParams.get('crew') === '1';
+    const dedicated = !offlineFile && url.searchParams.getAll('crew').length === 1 && url.searchParams.get('crew') === '1';
     if (keys.length) {
       fragment.delete('key');
       url.hash = fragment.toString();
       history.replaceState(history.state, '', url.href);
     }
-    if (!initial && !keys.length && previouslyCrew === crew) return false;
+    if (!initial && !keys.length && dedicatedLink === dedicated) return false;
+    dedicatedLink = dedicated;
     let candidate = '';
     const resumed = initial && legacyReload();
-    if (crew && keys.length === 1 && tokenFormat.test(keys[0])) {
+    const nav = window.performance?.getEntriesByType?.('navigation')?.[0]?.type;
+    // Historical private links can resume only on a reload or a history restoration.
+    const restore = initial && (nav === 'reload' || nav === 'back_forward' || resumed);
+    // A manual login follows this tab between shows. A fresh popup can inherit its opener's storage.
+    const sameTab = initial && (restore || !window.opener);
+    const manual = !offlineFile && !dedicated && !keys.length && sameTab && stored(passwordSlot) === '1';
+    if (dedicated && keys.length === 1 && tokenFormat.test(keys[0])) {
       candidate = keys[0];
-    } else if (crew && !keys.length) {
-      // A newly opened tab may inherit a copy of its opener's sessionStorage.
-      // Only a reload or history restoration can recover a scrubbed crew link.
-      const nav = window.performance?.getEntriesByType?.('navigation')?.[0]?.type;
-      if (nav === 'reload' || nav === 'back_forward' || resumed) {
-        candidate = stored(tokenSlot) || (oldIndexScope && stored(oldIndexScope + ':crew-key'));
-      }
+    } else if (!keys.length && (manual || (dedicated && restore))) {
+      candidate = stored(tokenSlot) || (dedicated && oldIndexScope && stored(oldIndexScope + ':crew-key'));
     }
     token = tokenFormat.test(candidate) ? candidate : '';
+    crew = dedicated || Boolean(manual && token);
     remember(tokenSlot, token);
+    remember(passwordSlot, manual && token ? '1' : '');
     if (oldIndexScope) remember(oldIndexScope + ':crew-key', '');
     authGeneration++;
     editor = false;
+    passwordAttempt = false;
     connecting = null;
-    authError = crew && !token ? '请重新打开制片方提供的完整剧组链接。' : '';
+    authError = crew && !token ? '请输入本剧密码，或重新打开完整的剧组链接。' : '';
     return true;
   }
   applyLink(true);
@@ -84,7 +90,8 @@
     return {
       ready: done !== null, done: new Set(done || []), saving: new Set(pending.keys()),
       syncing: Boolean(reading), connecting: Boolean(connecting), editor, crew, offlineFile,
-      canReconnect: Boolean(crew && token && origin), stale, authError, readError, writeError,
+      canLogin: Boolean(origin && !offlineFile), canReconnect: Boolean(crew && token && origin),
+      stale, authError, readError, writeError,
       error: authError || writeError || readError
     };
   }
@@ -119,8 +126,10 @@
     authGeneration++;
     token = '';
     remember(tokenSlot, '');
+    remember(passwordSlot, '');
     editor = false;
-    authError = '剧组链接已失效，请使用制片方新发的完整链接。';
+    crew = dedicatedLink;
+    authError = '编辑凭据已失效，请重新输入本剧密码。';
     emit();
   }
   async function request(path, options = {}) {
@@ -152,31 +161,86 @@
       throw new Error(options.body ? '未收到保存回执，请刷新核对该项。' : '暂时无法连接进度服务。');
     } finally { clearTimeout(deadline); }
   }
+  function verify(credential, manual) {
+    const gen = authGeneration;
+    const task = Promise.resolve().then(async () => {
+      if (gen !== authGeneration) return false;
+      const result = await request('/session', {bearer: credential});
+      if (gen !== authGeneration) return false;
+      if (result?.editor !== true) throw Object.assign(new Error('剧组编辑权限未获确认。'), {status:403});
+      if (manual) {
+        crew = true;
+        token = credential;
+        remember(tokenSlot, token);
+        remember(passwordSlot, dedicatedLink ? '' : '1');
+      }
+      editor = true;
+      authError = '';
+      return true;
+    }).catch(e => {
+      if (gen !== authGeneration) return false;
+      const denied = e.status === 401 || e.status === 403;
+      if (manual && denied) throw Object.assign(new Error('本剧密码不正确，请重新输入。'), {invalidPassword:true});
+      editor = false;
+      if (denied) expired();
+      else authError = e.message;
+      throw e;
+    }).finally(() => {
+      if (connecting === task) {
+        connecting = null;
+        passwordAttempt = false;
+      }
+      emit();
+    });
+    connecting = task;
+    passwordAttempt = manual;
+    emit();
+    return task;
+  }
   function reconnect() {
     if (connecting) return connecting;
     if (!crew || !token || !origin || offlineFile) {
-      return Promise.reject(new Error(authError || '请使用完整的剧组链接进入在线站点。'));
+      return Promise.reject(new Error(authError || '请在在线站点输入本剧密码。'));
     }
-    const gen = authGeneration, credential = token;
-    connecting = Promise.resolve().then(async () => {
-      const result = await request('/session', {bearer: credential});
-      if (gen !== authGeneration) return;
-      if (result?.editor !== true) throw Object.assign(new Error('剧组链接无效。'), {status:403});
-      editor = true;
-      authError = '';
-    }).catch(e => {
-      if (gen === authGeneration) {
-        editor = false;
-        if (e.status === 401 || e.status === 403) expired();
-        else authError = e.message;
-      }
-      throw e;
-    }).finally(() => {
-      if (gen === authGeneration || !token) connecting = null;
-      emit();
-    });
+    return verify(token, false);
+  }
+  function login(password) {
+    if (offlineFile || !origin) return Promise.reject(new Error('请在在线站点输入本剧密码。'));
+    const credential = String(password || '').trim();
+    if (!tokenFormat.test(credential)) {
+      return Promise.reject(Object.assign(new Error('本剧密码不正确，请重新输入。'), {invalidPassword:true}));
+    }
+    authGeneration++;
+    token = '';
+    remember(tokenSlot, '');
+    remember(passwordSlot, '');
+    editor = false;
+    crew = dedicatedLink;
+    authError = '';
+    return verify(credential, true);
+  }
+  function cancelLogin() {
+    if (!passwordAttempt) return;
+    authGeneration++;
+    connecting = null;
+    passwordAttempt = false;
     emit();
-    return connecting;
+  }
+  function logout() {
+    authGeneration++;
+    token = '';
+    remember(tokenSlot, '');
+    remember(passwordSlot, '');
+    if (oldIndexScope) remember(oldIndexScope + ':crew-key', '');
+    if (dedicatedLink) {
+      const url = new URL(location.href);
+      url.searchParams.delete('crew');
+      history.replaceState(history.state, '', url.href);
+    }
+    dedicatedLink = crew = editor = passwordAttempt = false;
+    connecting = null;
+    authError = writeError = '';
+    emit();
   }
   function schedule() {
     clearTimeout(timer);
@@ -260,8 +324,11 @@
   }
   window.addEventListener('hashchange', entered);
   window.addEventListener('popstate', entered);
+  window.addEventListener('pageshow', event => {
+    if (event.persisted && token && token !== stored(tokenSlot)) logout();
+  });
   window.addEventListener('focus', wake);
   window.addEventListener('online', wake);
   document.addEventListener('visibilitychange', wake);
-  window.AssetProgress = Object.freeze({snapshot, subscribe, refresh, reconnect, set, start});
+  window.AssetProgress = Object.freeze({snapshot, subscribe, refresh, reconnect, login, cancelLogin, logout, set, start});
 })();

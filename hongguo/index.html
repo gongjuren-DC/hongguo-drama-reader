@@ -7,12 +7,12 @@
   <meta name="referrer" content="no-referrer">
   <title>穿越红果反派，从整治不烧心开始 · 剧本制作台</title>
   <link rel="stylesheet" href="../style.css?v=library-1">
-  <link rel="stylesheet" href="../progress-editor.css">
+  <link rel="stylesheet" href="../progress-editor.css?v=password-1">
   <script src="../crew-endpoint.js" defer></script>
-  <script src="../progress.js?v=library-1" defer></script>
+  <script src="../progress.js?v=password-1" defer></script>
   <script src="../data.js?v=101-1" defer></script>
-  <script src="../progress-editor.js?v=crew-1" defer></script>
-  <script src="../app.js?v=library-1" defer></script>
+  <script src="../progress-editor.js?v=password-1" defer></script>
+  <script src="../app.js?v=password-1" defer></script>
 </head>
 <body>
   <header class="top"><div class="bar">
@@ -36,7 +36,9 @@
       <div class="progress-actions">
         <span id="progress-access">只读</span>
         <span id="progress-message" role="status"></span>
-        <details><summary>同步说明</summary><small>打开普通链接可查看制作进度。剧组成员用专用链接进入后，勾选或取消勾选即可保存。页面每 30 秒同步一次。</small></details>
+        <details><summary>同步说明</summary><small>所有人都可以查看制作进度。剧组成员输入本剧密码后，可勾选或取消勾选资产的完成状态。页面每 30 秒同步一次。</small></details>
+        <button type="button" id="progress-login" class="small-btn" aria-haspopup="dialog" aria-controls="progress-login-dialog" hidden>输入剧组密码</button>
+        <button type="button" id="progress-logout" class="small-btn" hidden>退出编辑</button>
         <button type="button" id="progress-refresh" class="small-btn">刷新</button><button type="button" id="progress-settings" class="small-btn" hidden>重连剧组入口</button>
       </div>
     </section>
@@ -51,5 +53,18 @@
     </div>
   </main>
   <dialog id="drawer" aria-labelledby="detail-title"><div class="dialog-top"><button id="back" class="plain" type="button">返回上一项</button><button id="close" class="close" aria-label="关闭详情" type="button">×</button></div><article id="detail"></article></dialog>
+  <dialog id="progress-login-dialog" aria-labelledby="progress-login-title" aria-describedby="progress-login-help">
+    <form id="progress-login-form" method="dialog">
+      <h2 id="progress-login-title">解锁本剧编辑</h2>
+      <p id="progress-login-help">粘贴制片方提供的本剧密码，即可修改资产完成状态。</p>
+      <label for="progress-password">剧组密码</label>
+      <input id="progress-password" type="password" required autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="progress-login-error">
+      <p id="progress-login-error" role="alert"></p>
+      <div class="pe-actions">
+        <button type="button" id="progress-login-cancel" class="small-btn">取消</button>
+        <button type="submit" id="progress-login-submit" class="small-btn">解锁编辑</button>
+      </div>
+    </form>
+  </dialog>
   <noscript>请启用 JavaScript 查看本剧资料。</noscript>
 </body></html>
