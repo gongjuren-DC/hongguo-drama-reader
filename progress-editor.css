@@ -32,6 +32,19 @@
 .pe-actions { display: flex; justify-content: flex-end; gap: .6rem; margin-top: .45rem; }
 .pe-actions button { padding: .5rem .85rem; }
 #progress-login-submit { background: var(--green); color: #fff; }
+.download-action { display: inline-grid; gap: .25rem; }
+.download-action button[aria-busy="true"] { cursor: progress; }
+.file-list .file-download {
+  width: 100%;
+  text-align: left;
+  background: #fff;
+  border: 1px solid var(--line);
+  padding: 11px 12px;
+  border-radius: 4px;
+}
+.file-list .file-download:hover { border-color: var(--green); }
+.download-status { color: var(--muted); font-size: .82rem; overflow-wrap: anywhere; }
+.download-status:empty { display: none; }
 .pe-toast:empty { display: none; }
 .pe-toast:not(:empty) {
   pointer-events: none;

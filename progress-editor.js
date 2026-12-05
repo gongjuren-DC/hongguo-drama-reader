@@ -29,8 +29,9 @@
   const login = byId('progress-login');
   const logout = byId('progress-logout');
   let attempt = 0;
+  let downloadPrompt = null;
 
-  function closeLogin() {
+  function closeLogin(accepted = false) {
     attempt++;
     window.AssetProgress.cancelLogin();
     password.value = '';
@@ -38,15 +39,37 @@
     password.removeAttribute('aria-invalid');
     error.textContent = '';
     submit.disabled = false;
-    submit.textContent = '解锁编辑';
     dialog.close();
-    (window.AssetProgress.snapshot().editor ? logout : login).focus();
+    if (downloadPrompt) {
+      const {trigger, resolve} = downloadPrompt;
+      downloadPrompt = null;
+      trigger.focus({preventScroll:true});
+      resolve(accepted);
+    } else {
+      (window.AssetProgress.snapshot().editor ? logout : login).focus();
+    }
   }
-  login.addEventListener('click', () => {
+  function openLogin(forDownload) {
+    byId('progress-login-title').textContent = forDownload ? '验证剧组身份后下载' : '解锁本剧编辑';
+    byId('progress-login-help').textContent = forDownload ? '粘贴本剧密码。验证后会继续下载所选文件。' : '粘贴制片方提供的本剧密码，即可修改资产完成状态。';
+    submit.textContent = forDownload ? '验证并下载' : '解锁编辑';
     dialog.showModal();
     password.focus();
-  });
-  byId('progress-login-cancel').addEventListener('click', closeLogin);
+  }
+  async function requestDownloadAccess(trigger) {
+    const client = window.AssetProgress;
+    if (!dialog.open && client.snapshot().connecting) {
+      try { await client.reconnect(); } catch { /* The password prompt can start a fresh session. */ }
+    }
+    if (client.snapshot().editor) return true;
+    if (dialog.open) return false;
+    return new Promise(resolve => {
+      downloadPrompt = {trigger, resolve};
+      openLogin(true);
+    });
+  }
+  login.addEventListener('click', () => openLogin(false));
+  byId('progress-login-cancel').addEventListener('click', () => closeLogin());
   dialog.addEventListener('cancel', event => {
     event.preventDefault();
     closeLogin();
@@ -63,8 +86,8 @@
     try {
       const accepted = await window.AssetProgress.login(password.value);
       if (current !== attempt || !accepted) return;
-      closeLogin();
-      announce('已解锁本剧编辑');
+      closeLogin(true);
+      announce('剧组身份已验证');
       window.AssetProgress.refresh().catch(() => {});
     } catch (e) {
       if (current !== attempt) return;
@@ -76,7 +99,7 @@
       if (current === attempt) {
         password.readOnly = false;
         submit.disabled = false;
-        submit.textContent = '解锁编辑';
+        submit.textContent = downloadPrompt ? '验证并下载' : '解锁编辑';
       }
     }
   });
@@ -85,5 +108,5 @@
     announce('已退出编辑');
     login.focus();
   });
-  window.ProgressEditor = Object.freeze({toggle, reconnect});
+  window.ProgressEditor = Object.freeze({toggle, reconnect, requestDownloadAccess});
 })();

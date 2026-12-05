@@ -2,8 +2,9 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const data = window.DRAMA || {};
-  // The original production files retain their published addresses at the site root.
-  const downloadPrefix = document.documentElement.dataset.project === 'hongguo' ? '../' : '';
+  const offlineFile = location.protocol === 'file:';
+  const project = document.documentElement.dataset.project;
+  const publishedReader = 'https://gongjuren-dc.github.io/hongguo-drama-reader/' + project + '/';
   const assets = Array.isArray(data.assets) ? data.assets : [];
   const shots = (Array.isArray(data.shots) ? data.shots : []).filter(s => Number.isSafeInteger(s.ep) && s.ep >= 1);
   const downloads = (Array.isArray(data.downloads) ? data.downloads : []).filter(d => d && typeof d.url === 'string' && !/^(?:[a-z]+:|[\\/]{1,2})/i.test(d.url) && !d.url.split(/[\\/]/).includes('..'));
@@ -83,8 +84,16 @@
     if(q) params.set('q',q);
     return '#'+attr(params.toString());
   }
+  function downloadControl(path, label, style, episode) {
+    if (offlineFile) {
+      const params = new URLSearchParams(episode ? {view:'shot', ep:String(episode)} : {mode:'files'});
+      params.set('download', path);
+      return '<a class="'+attr(style)+'" data-online-download="'+attr(path)+'" rel="noreferrer" href="'+attr(publishedReader+'#'+params)+'">'+esc(label)+'</a>';
+    }
+    return '<span class="download-action"><button type="button" class="'+attr(style)+'" data-download="'+attr(path)+'">'+esc(label)+'</button><small class="download-status" role="status"></small></span>';
+  }
   function episodeDirectory() {
-    return '<section class="episode-index"><div class="group-head"><h3>选择集数</h3><a class="plain" download href="'+downloadPrefix+'downloads/分集分镜.zip">下载全剧 TXT</a></div><nav class="episode-links" aria-label="按集阅读">'+episodes.map(ep=>'<a href="'+episodeHref(ep)+'">第'+ep+'集</a>').join('')+'</nav></section>';
+    return '<section class="episode-index"><div class="group-head"><h3>选择集数</h3>'+downloadControl('downloads/分集分镜.zip','下载全剧 TXT','plain')+'</div><nav class="episode-links" aria-label="按集阅读">'+episodes.map(ep=>'<a href="'+episodeHref(ep)+'">第'+ep+'集</a>').join('')+'</nav></section>';
   }
   function shotText(s,showLocation=false) {
     const settings=[String(s.space||'').replace(/^(?:S[1-4]|O[12]|X)\s*/i,''),s.size,s.lens,s.angle,s.move,s.kind].filter(Boolean).join('、');
@@ -108,7 +117,8 @@
       const paragraphs=items.map((s,i)=>shotText(s,Boolean(s.location)&&s.location!==items[i-1]?.location&&(i>0||!title.includes(s.location)))).join('');
       return '<section class="script-scene" data-scene="'+attr(scene)+'"><h4>'+esc(title)+'</h4>'+paragraphs+'</section>';
     }).join('');
-    return '<article class="script-episode"><div class="read-head"><h3>第'+ep+'集</h3><a class="small-btn" download href="'+downloadPrefix+'downloads/episodes/第'+String(ep).padStart(2,'0')+'集.txt">下载本集 TXT</a></div>'+nav+body+nav+'</article>';
+    const file = 'downloads/episodes/第'+String(ep).padStart(2,'0')+'集.txt';
+    return '<article class="script-episode"><div class="read-head"><h3>第'+ep+'集</h3>'+downloadControl(file,'下载本集 TXT','small-btn',ep)+'</div>'+nav+body+nav+'</article>';
   }
   function episodeMatches(list,showSnippet=false) {
     const groups=new Map();
@@ -214,7 +224,7 @@
     const key=isDownload?'files':id, changed=drawerKey!==key;
     drawerKey=key;
     let html;
-    if(isDownload) html='<h2 class="drawer-title" id="detail-title">下载资料</h2><div class="file-list">'+downloads.map(d=>'<a download href="'+attr(downloadPrefix+d.url)+'">'+esc(d.name)+'</a>').join('')+'</div>';
+    if(isDownload) html='<h2 class="drawer-title" id="detail-title">下载资料</h2><p class="muted">'+(offlineFile?'选择文件将打开本剧在线下载页。':'下载需验证本剧剧组密码。')+'</p><div class="file-list">'+downloads.map(d=>downloadControl(d.url,d.name,'file-download')).join('')+'</div>';
     else if(byAsset.has(id)) html=assetDetail(byAsset.get(id));
     else if(byShot.has(id)) html=shotDetail(byShot.get(id));
     else html='<h2 id="detail-title">未找到该条目</h2>';
@@ -307,6 +317,36 @@
     catch { /* The service client keeps the last confirmed value and displays the reason. */ }
     finally { confirmations.delete(id);receiveProgress(); }
   }
+  async function downloadFromButton(button) {
+    if (button.getAttribute('aria-busy') === 'true') return;
+    const status = button.parentElement.querySelector('.download-status');
+    button.setAttribute('aria-busy', 'true');
+    status.textContent = '';
+    try {
+      if (!progressClient?.snapshot().canLogin || !editor) throw new Error('剧组验证服务暂不可用，请稍后重试。');
+      if (!await editor.requestDownloadAccess(button)) return;
+      status.textContent = '正在准备下载…';
+      await progressClient.download(button.dataset.download);
+      status.textContent = '文件已交给浏览器下载。';
+    } catch (e) {
+      status.textContent = e.message;
+    } finally {
+      button.removeAttribute('aria-busy');
+    }
+  }
+  function resumeDownload() {
+    if (offlineFile) return;
+    const url = new URL(location.href);
+    const params = new URLSearchParams(url.hash.slice(1));
+    if (!params.has('download')) return;
+    const requested = params.get('download');
+    params.delete('download');
+    url.hash = params.toString();
+    history.replaceState(history.state, '', url.href);
+    const container = node.open ? node : $('results');
+    const button = Array.from(container.querySelectorAll('button[data-download]')).find(b => b.dataset.download === requested);
+    if (button) void downloadFromButton(button);
+  }
   $('progress-refresh').onclick=refreshProgress;
   $('progress-settings').onclick=async ()=>{
     try { await editor.reconnect(); }
@@ -331,7 +371,8 @@
   document.addEventListener('keydown',e=>{if(e.key==='/' && !e.ctrlKey && !e.metaKey && !node.open && !['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)){e.preventDefault();query.focus();}});
   document.addEventListener('click',e=>{
     const b=e.target.closest('button'); if(!b)return;
-    if(b.dataset.open) openItem(b.dataset.open);
+    if(b.dataset.download) void downloadFromButton(b);
+    else if(b.dataset.open) openItem(b.dataset.open);
     else if(b.dataset.view) filterChange({view:b.dataset.view});
     else if(b.dataset.page) {change({q:query.value,page:Number(b.dataset.page)});$('heading').scrollIntoView({block:'nearest'});}
     else if(b.hasAttribute('data-reset')) filterChange({q:'',ep:'',scene:'',progress:''});
@@ -341,4 +382,5 @@
   render();
   progressClient?.subscribe(receiveProgress);
   progressClient?.start();
+  resumeDownload();
 })();

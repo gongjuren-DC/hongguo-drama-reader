@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>资料入口 · 剧本制作台</title>
+  <link rel="stylesheet" href="/hongguo-drama-reader/style.css">
+  <script>
+    (() => {
+      const base = '/hongguo-drama-reader/';
+      let path;
+      try { path = decodeURIComponent(location.pathname); } catch { return; }
+      if (!path.startsWith(base)) return;
+      // Previously shared file bookmarks enter the password-protected reader.
+      const match = /^(?:(hongguo|chuunibyou)\/)?(downloads\/(?:episodes\/)?[^/\\?#]+\.(?:zip|txt|md))$/.exec(path.slice(base.length));
+      if (!match) return;
+      const project = match[1] || 'hongguo';
+      const file = match[2];
+      const episode = /^downloads\/episodes\/第(\d{1,3})集\.txt$/.exec(file);
+      const params = new URLSearchParams(episode ? {view:'shot', ep:String(Number(episode[1]))} : {mode:'files'});
+      params.set('download', file);
+      location.replace(base + project + '/#' + params);
+    })();
+  </script>
+</head>
+<body><main class="library-main"><h1>未找到此资料</h1><p><a href="/hongguo-drama-reader/">返回剧目目录</a></p></main></body>
+</html>

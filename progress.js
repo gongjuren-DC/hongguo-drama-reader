@@ -242,6 +242,60 @@
     authError = writeError = '';
     emit();
   }
+  async function download(logicalPath) {
+    if (offlineFile || !editor || !token) throw new Error('请先输入本剧密码。');
+    if (!/^downloads\/(?:[^/]+\/)*[^/]+$/.test(logicalPath) || /[\\:#?%\x00-\x1f]/.test(logicalPath) ||
+        logicalPath.split('/').some(part => part === '.' || part === '..')) throw new Error('下载文件名无效。');
+    if (!window.crypto?.subtle) throw new Error('请用支持安全下载的浏览器打开 HTTPS 站点。');
+    const credential = token, generation = authGeneration;
+    function checkSession() {
+      if (generation !== authGeneration || token !== credential || !editor) throw new Error('已退出或切换剧组，请重新下载。');
+    }
+    try {
+      const result = await request('/session', {bearer:credential});
+      checkSession();
+      if (result?.editor !== true) throw Object.assign(new Error('剧组编辑权限未获确认。'), {status:403});
+    } catch (e) {
+      if (generation === authGeneration && (e.status === 401 || e.status === 403)) {
+        expired();
+        throw new Error('本剧密码已失效，请重新输入后下载。');
+      }
+      throw e;
+    }
+    const utf8 = new TextEncoder();
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', utf8.encode(logicalPath)));
+    const filename = Array.from(digest, n => n.toString(16).padStart(2, '0')).join('') + '.bin';
+    checkSession();
+    let bytes;
+    try {
+      const url = new URL('./files/' + filename, location.href);
+      const response = await fetch(url, {mode:'same-origin', credentials:'omit', redirect:'error', referrerPolicy:'no-referrer'});
+      if (!response.ok) throw new Error();
+      bytes = new Uint8Array(await response.arrayBuffer());
+    } catch { throw new Error('未能读取下载文件，请稍后重试。'); }
+    checkSession();
+    if (bytes.length < 48 || String.fromCharCode(...bytes.subarray(0, 4)) !== 'DRM1') {
+      throw new Error('下载文件不完整，请重试。');
+    }
+    const info = utf8.encode('drama-file-v1/' + project + '/' + logicalPath);
+    let plain;
+    try {
+      const material = await crypto.subtle.importKey('raw', utf8.encode(credential), 'HKDF', false, ['deriveKey']);
+      const key = await crypto.subtle.deriveKey({name:'HKDF', hash:'SHA-256', salt:bytes.subarray(4, 20), info},
+        material, {name:'AES-GCM', length:256}, false, ['decrypt']);
+      plain = await crypto.subtle.decrypt({name:'AES-GCM', iv:bytes.subarray(20, 32), additionalData:info, tagLength:128},
+        key, bytes.subarray(32));
+    } catch { throw new Error('文件校验未通过，请重新下载。'); }
+    checkSession();
+    const url = URL.createObjectURL(new Blob([plain], {type:'application/octet-stream'}));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = logicalPath.split('/').pop();
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
   function schedule() {
     clearTimeout(timer);
     if (!started || offlineFile || !origin || document.hidden || reading) return;
@@ -330,5 +384,5 @@
   window.addEventListener('focus', wake);
   window.addEventListener('online', wake);
   document.addEventListener('visibilitychange', wake);
-  window.AssetProgress = Object.freeze({snapshot, subscribe, refresh, reconnect, login, cancelLogin, logout, set, start});
+  window.AssetProgress = Object.freeze({snapshot, subscribe, refresh, reconnect, login, cancelLogin, logout, download, set, start});
 })();
