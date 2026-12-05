@@ -9,6 +9,21 @@
   <script>
     (() => {
       const url = new URL(location.href);
+      const reader = slug => slug + '/' + (url.protocol === 'file:' ? 'index.html' : '');
+      document.addEventListener('submit', event => {
+        if (event.target.id !== 'library-search') return;
+        event.preventDefault();
+        const slug = document.getElementById('search-show').value;
+        const query = document.getElementById('library-query').value.trim();
+        const params = new URLSearchParams({view:'all'});
+        if (query) params.set('q', query);
+        location.assign(reader(slug === 'chuunibyou' ? slug : 'hongguo') + '#' + params);
+      });
+      document.addEventListener('DOMContentLoaded', () => {
+        for (const link of document.querySelectorAll('a[data-show]')) {
+          link.href = reader(link.dataset.show) + link.hash;
+        }
+      });
       const hash = new URLSearchParams(url.hash.slice(1));
       const routeKeys = ['view','q','ep','scene','page','item','mode','at','progress','key'];
       if (!url.searchParams.has('crew') && !routeKeys.some(key => hash.has(key))) return;
@@ -67,20 +82,5 @@
       </div>
     </form>
   </main>
-  <script>
-    (() => {
-      const online = location.protocol !== 'file:';
-      const reader = slug => slug + '/' + (online ? '' : 'index.html');
-      for (const link of document.querySelectorAll('a[data-show]')) link.href = reader(link.dataset.show) + link.hash;
-      document.getElementById('library-search').addEventListener('submit', event => {
-        event.preventDefault();
-        const slug = document.getElementById('search-show').value;
-        const query = document.getElementById('library-query').value.trim();
-        const params = new URLSearchParams({view:'all'});
-        if (query) params.set('q', query);
-        location.assign(reader(slug === 'chuunibyou' ? slug : 'hongguo') + '#' + params);
-      });
-    })();
-  </script>
 </body>
 </html>
